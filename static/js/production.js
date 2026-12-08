@@ -11,6 +11,16 @@ const STAT = {
   completed:  {col:'Completed',  chip:'completed'},
 };
 
+// The Input board takes photos and videos.
+const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/*';
+const IMG_RE = /\.(jpe?g|png|webp|gif)$/i;
+const VID_RE = /\.(mp4|mov|webm|mkv|avi|m4v)$/i;
+function isImageFile(name){ return IMG_RE.test(name||''); }
+function isMediaFile(f){
+  const t = f.type||'';
+  return t.startsWith('video/') || /^image\/(jpeg|png|webp|gif)$/.test(t) || IMG_RE.test(f.name) || VID_RE.test(f.name);
+}
+
 async function renderProduction(){
   const c = $('#pageContent');
   App._prodDays = App._prodDays || 30;
@@ -19,11 +29,11 @@ async function renderProduction(){
       <label class="date-sel">${ic('calendar',17)}<select id="prodDays" aria-label="Period">${[7,30,90].map(d=>
         `<option value="${d}" ${App._prodDays===d?'selected':''}>Last ${d} days</option>`).join('')}</select></label>
       ${App.readonly?'':`<button class="btn ghost" id="expVid">${ic('download',16)} Export</button>
-                        <button class="btn" id="addVid">${ic('plus',16)} Upload Video</button>`}
+                        <button class="btn" id="addVid">${ic('plus',16)} Upload</button>`}
     </div>
     <div class="stat-grid" id="prodTiles"></div>
     <div class="board v2" id="prodBoard"></div>
-    <input type="file" id="prodFiles" accept="video/*" multiple style="display:none">`;
+    <input type="file" id="prodFiles" accept="${MEDIA_ACCEPT}" multiple style="display:none">`;
   $('#prodDays').onchange = e=>{ App._prodDays = Number(e.target.value); loadProduction(); };
   $('#prodFiles').onchange = e=>{ if(e.target.files.length) uploadFilesToStatus(e.target.files, 'input'); e.target.value=''; };
   if(!App.readonly){
@@ -65,14 +75,14 @@ async function loadProduction(){
   const sProc = periodSeries(videos.filter(v=>v.status==='processing'), 'updated_at', days);
   const sDone = periodSeries(videos.filter(v=>v.status==='completed').map(v=>({t:v.completed_at||v.updated_at})), 't', days);
   $('#prodTiles').innerHTML =
-    statCard({tone:'violet', icon:'video', n:counts.input, label:'Input', sub:'Videos added', days, ...sIn}) +
+    statCard({tone:'violet', icon:'video', n:counts.input, label:'Input', sub:'Photos & videos added', days, ...sIn}) +
     statCard({tone:'blue', icon:'gear', n:counts.processing, label:'Processing', sub:'In progress', days, ...sProc}) +
     statCard({tone:'green', icon:'check', n:counts.completed, label:'Completed', sub:'Successfully processed', days, ...sDone});
 
   const board = $('#prodBoard'); board.innerHTML='';
   const EMPTY = {
-    processing:{art:'gear',  t:'No videos processing', s:'Videos will appear here once processing starts.'},
-    completed: {art:'check', t:'No completed videos yet', s:'Processed videos will appear here.'},
+    processing:{art:'gear',  t:'Nothing processing', s:'Photos and videos appear here once processing starts.'},
+    completed: {art:'check', t:'Nothing completed yet', s:'Finished photos and videos appear here.'},
   };
   Object.keys(STAT).forEach(status=>{
     const col = el(`<div class="col col-${status}" data-status="${status}">
@@ -82,17 +92,16 @@ async function loadProduction(){
     const items = videos.filter(v=>v.status===status);
     items.forEach(v=> body.appendChild(videoCard(v)));
     if(status==='input' && !App.readonly){
-      const dz = el(`<div class="in-drop ${items.length?'compact':''}" role="button" tabindex="0" aria-label="Upload videos">
+      const dz = el(`<div class="in-drop ${items.length?'compact':''}" role="button" tabindex="0" aria-label="Add photos or videos">
           <div class="in-drop-ic">${ic('cloudUpload',items.length?20:28)}</div>
-          <div class="in-drop-t">Drag &amp; drop videos here</div><div class="in-drop-s">or click to upload</div>
-          ${items.length?'':`<button class="btn in-drop-btn" type="button">${ic('upload',16)} Upload Videos</button>
-          <div class="in-drop-f"><span>MP4</span><span>MOV</span><span>AVI</span><span>WebM</span>
+          <div class="in-drop-t">Drag &amp; drop photos or videos here</div><div class="in-drop-s">or click to choose files</div>
+          ${items.length?'':`<div class="in-drop-f"><span>JPG</span><span>PNG</span><span>MP4</span><span>MOV</span><span>WebM</span>
             <span title="Large files may be limited by your storage plan">${ic('info',14)}</span></div>`}</div>`);
       const pick = ()=>$('#prodFiles').click();
       dz.onclick = pick; dz.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(); } };
       body.appendChild(dz);
     }else if(!items.length){
-      const E = EMPTY[status] || {art:'video', t:'Nothing here yet', s:'Drop videos here.'};
+      const E = EMPTY[status] || {art:'video', t:'Nothing here yet', s:'Drop photos or videos here.'};
       body.innerHTML = `<div class="col-empty">${emptyArt(E.art)}<b>${E.t}</b><span>${E.s}</span></div>`;
     }
     if(!App.readonly) makeDropzone(col, status);
@@ -144,7 +153,7 @@ function videoCard(v){
     ? `<button class="btn ghost sm chat-btn" data-chat="${v.id}" title="Discuss progress on this video">${ic('message',14)} Chat updates${
         unread?` <span class="chat-unread">${unread}</span>`:(v.chat_count?` <span class="chat-cnt">${v.chat_count}</span>`:'')}</button>` : '';
   const card = el(`<div class="vcard tcard${focus}" ${readonly?'':'draggable="true"'} data-vid="${v.id}">
-     <div class="t">${esc(v.title)} ${isNew?'<span class="chip new">NEW</span>':''}</div>
+     <div class="t">${v.filename?`<span class="vkind" title="${isImageFile(v.filename)?'Photo':'Video'}">${ic(isImageFile(v.filename)?'image':'video',14)}</span>`:''}${esc(v.title)} ${isNew?'<span class="chip new">NEW</span>':''}</div>
      <div class="meta">by ${esc(v.owner||'—')} · ${fmtTime(v.updated_at)}</div>
      ${dueLine}${cd}${doneInfo}
      ${v.description?`<div class="vdesc">${esc(v.description)}</div>`:''}
@@ -166,14 +175,17 @@ function videoCard(v){
 /* ---------- Video detail: description + comments + revise ---------- */
 async function openVideoDetail(v){
   const isAdmin = App.user && App.user.role==='admin';
-  const preview = v.filename
-    ? `<video class="video-preview" src="/uploads/${encodeURIComponent(v.filename)}" controls></video>` : '';
+  const isImg = isImageFile(v.filename);
+  const src = v.filename ? `/uploads/${encodeURIComponent(v.filename)}` : '';
+  const preview = !v.filename ? ''
+    : isImg ? `<img class="video-preview" src="${src}" alt="${esc(v.title||'')}">`
+            : `<video class="video-preview" src="${src}" controls></video>`;
   // Full edit form (admin) — title, description, hashtags, deadline. Users see read-only.
   const editForm = isAdmin ? `
       <label class="f">Title</label>
       <input class="f" id="vd-title" value="${esc(v.title||'')}">
       <label class="f">Description</label>
-      <textarea class="f" id="vd-desc" placeholder="Describe this video / required changes…">${esc(v.description||'')}</textarea>
+      <textarea class="f" id="vd-desc" placeholder="Describe this ${isImg?'photo':'video'} / required changes…">${esc(v.description||'')}</textarea>
       <label class="f">Hashtags</label>
       <input class="f" id="vd-tags" value="${esc(v.hashtags||'')}" placeholder="#reels #viral …">
       <label class="f">Deadline</label>
@@ -186,7 +198,7 @@ async function openVideoDetail(v){
   // Download only for access-granted users (no locked button shown otherwise)
   const dl = v.can_download ? `<a class="btn ghost sm" href="/api/videos/${v.id}/download">${ic('download',14)} Download</a>` : '';
   const m = el(`<div class="modal wide" style="max-width:640px">
-    <div class="modal-head"><h3>Video details</h3><button class="x" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button></div>
+    <div class="modal-head"><h3>${v.filename?(isImg?'Photo details':'Video details'):'Details'}</h3><button class="x" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button></div>
     <div class="modal-body">
       <div class="meta" style="margin-bottom:8px">by ${esc(v.owner||'—')} · <span class="chip ${v.status}">${STAT[v.status].col}</span></div>
       ${preview}
@@ -195,9 +207,9 @@ async function openVideoDetail(v){
         ${dl}
         <button class="btn sm" id="vd-chat">${ic('message',14)} Open chat</button>
         <label class="btn ghost sm" style="cursor:pointer">${ic('refresh',14)} Upload revised version
-          <input type="file" id="vd-revise" accept="video/*" style="display:none"></label>
+          <input type="file" id="vd-revise" accept="${MEDIA_ACCEPT}" style="display:none"></label>
       </div>
-      <div class="note">Discussion for this video now happens in <b>Chat</b> — click <b>Open chat</b>.</div>
+      <div class="note">Discussion for this ${isImg?'photo':'video'} happens in <b>Chat</b> — click <b>Open chat</b>.</div>
     </div></div>`);
   openModal(m);
   if(isAdmin && $('#vd-save',m)) $('#vd-save',m).onclick = async ()=>{
@@ -249,7 +261,7 @@ let _cdTimer=null;
 function startCountdownTicker(){ if(_cdTimer) return; tickCountdowns(); _cdTimer=setInterval(tickCountdowns, 1000); }
 window.startCountdownTicker = startCountdownTicker;
 
-/* make a column accept dropped cards AND dropped video files (upload) */
+/* make a column accept dropped cards AND dropped photo / video files (upload) */
 function makeDropzone(col, status){
   col.addEventListener('dragover', e=>{ e.preventDefault(); if(e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; col.classList.add('drag-over'); });
   col.addEventListener('dragleave', e=>{ if(!col.contains(e.relatedTarget)) col.classList.remove('drag-over'); });
@@ -265,10 +277,10 @@ function makeDropzone(col, status){
 }
 
 async function uploadFilesToStatus(files, status){
-  const vids = [...files].filter(f=> (f.type||'').startsWith('video/') || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name));
-  if(!vids.length){ toast('Drop a video file','warn'); return; }
-  toast(`Uploading ${vids.length} video(s) to ${STAT[status].col}…`);
-  for(const f of vids){
+  const media = [...files].filter(isMediaFile);
+  if(!media.length){ toast('Choose a photo (JPG, PNG, WebP, GIF) or a video','warn'); return; }
+  toast(`Uploading ${media.length} file${media.length>1?'s':''} to ${STAT[status].col}…`);
+  for(const f of media){
     try{
       const fd = new FormData(); fd.append('file', f); fd.append('title', f.name);
       const r = await api('/api/videos', {method:'POST', body:fd});
@@ -288,7 +300,7 @@ async function changeTag(id, status){
 }
 
 function removeVideo(v){
-  confirmBox('Remove this video?',
+  confirmBox(`Remove this ${isImageFile(v.filename)?'photo':'video'}?`,
     `"${v.title}" will be removed and everyone will be notified. This can't be undone.`,
     async ()=>{
       await api('/api/videos/'+v.id, {method:'DELETE'});
@@ -312,18 +324,18 @@ function exportBoard(){
 /* upload / add video modal */
 function openAddVideo(){
   const m = el(`<div class="modal">
-    <div class="modal-head"><h3>Upload video</h3><button class="x" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button></div>
+    <div class="modal-head"><h3>Upload a photo or video</h3><button class="x" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button></div>
     <div class="modal-body">
-      <label class="f">Title</label><input class="f" id="av-title" placeholder="e.g. Village Innovation Reel">
-      <label class="f">Video file (optional)</label>
+      <label class="f">Title</label><input class="f" id="av-title" placeholder="e.g. Closing day with the Nguyen family">
+      <label class="f">Photo or video file (optional)</label>
       <div class="dropzone" id="av-drop"><div class="dz-ico">${ic('upload',22)}</div>
-        <div><b>Drag &amp; drop</b> a video here, or <span class="dz-browse">browse</span></div>
-        <input id="av-file" type="file" accept="video/*" style="display:none"></div>
+        <div><b>Drag &amp; drop</b> a photo or video here, or <span class="dz-browse">browse</span></div>
+        <input id="av-file" type="file" accept="${MEDIA_ACCEPT}" style="display:none"></div>
       <label class="f">Deadline (optional)</label>
       <input class="f" id="av-deadline" type="datetime-local" title="When this task is due">
       <div id="av-preview" class="pre-list"></div>
       <div class="err" id="av-err"></div>
-      <div class="note">New videos land in the <b>Input</b> column tagged <b>NEW</b> and everyone is notified.
+      <div class="note">New uploads land in the <b>Input</b> column tagged <b>NEW</b> and everyone is notified.
         Set a <b>deadline</b> to show a live countdown on the card. Move cards by <b>drag &amp; drop</b> between columns.</div>
     </div>
     <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancel</button>
@@ -333,7 +345,10 @@ function openAddVideo(){
   const showPreview = ()=>{
     const box=$('#av-preview',m); box.innerHTML='';
     const f=fileInput.files[0]; if(!f) return;
-    const v=document.createElement('video'); v.src=URL.createObjectURL(f); v.controls=true; v.className='video-preview';
+    if(!isMediaFile(f)){ $('#av-err',m).textContent='Choose a photo (JPG, PNG, WebP, GIF) or a video.'; return; }
+    $('#av-err',m).textContent='';
+    const v=document.createElement(isImageFile(f.name)||(f.type||'').startsWith('image/')?'img':'video');
+    v.src=URL.createObjectURL(f); if(v.tagName==='VIDEO') v.controls=true; v.className='video-preview';
     box.appendChild(v);
   };
   fileInput.onchange = showPreview;
@@ -347,6 +362,7 @@ function openAddVideo(){
     const file  = fileInput.files[0];
     const deadline = $('#av-deadline',m).value;
     if(!title && !file){ $('#av-err',m).textContent='Enter a title or choose a file.'; return; }
+    if(file && !isMediaFile(file)){ $('#av-err',m).textContent='Choose a photo (JPG, PNG, WebP, GIF) or a video.'; return; }
     try{
       if(file){
         const fd = new FormData(); fd.append('file', file); fd.append('title', title||file.name);

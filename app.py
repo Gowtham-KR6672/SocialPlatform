@@ -3029,7 +3029,8 @@ def api_add_video():
     vid = cur.lastrowid
     # Broadcast to ALL users: new video available, with its name + a download link
     # (the link opens the video; the actual download is permission-gated).
-    add_notification(db, f'📹 New video "{title}" is available — download link ready.',
+    is_photo = bool(filename) and filename.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "webp", "gif")
+    add_notification(db, f'{"🖼️ New photo" if is_photo else "📹 New video"} "{title}" is available — download link ready.',
                      "upload", u["username"], link=f"video:{vid}",
                      recipients=owner_and_admins(db, u["id"]))
 
@@ -3388,7 +3389,7 @@ def api_revise_video(vid):
         return jsonify({"error": "Not found."}), 404
     f = request.files.get("file")
     if not f:
-        return jsonify({"error": "Attach the revised video."}), 400
+        return jsonify({"error": "Attach the revised photo or video."}), 400
     # The revised file replaces the old one — purge the previous version from
     # backend storage so no orphaned copy is left behind.
     _purge_item_storage(db, row)

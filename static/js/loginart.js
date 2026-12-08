@@ -161,7 +161,7 @@
   <div class="cv" data-step="0" style="--dur:${SCENE_SECONDS}s">
     <div class="cv-win">
       <div class="cv-bar" aria-hidden="true"><span class="cv-dots"><i></i><i></i><i></i></span>
-        <span class="cv-url">${I('lock',10)} SoLo by Fairway</span><span class="cv-sp"></span><span class="cv-count">1 / ${STEPS.length}</span></div>
+        <span class="cv-url">${I('lock',10)} SoLo for Fairway</span><span class="cv-sp"></span><span class="cv-count">1 / ${STEPS.length}</span></div>
       <div class="cv-scr" aria-hidden="true">
         ${[s1,s2,s3,s4,s5,s6,s7].map(f=>f()).join('')}
         <span class="cv-cursor"><svg viewBox="0 0 24 24"><path d="M5 3l13 7.5-5.6 1.4 3.4 6.4-2.6 1.4-3.4-6.4L5.6 17z"/></svg><i></i></span>

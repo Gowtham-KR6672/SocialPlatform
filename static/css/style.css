@@ -187,6 +187,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:18px 0}
 .vcard:hover{border-color:#f7d9d5;box-shadow:var(--shadow)}
 .vcard.overdue{border-color:#f4c0c0;background:var(--red-soft)}
 .vcard .t{font-weight:700;font-size:13.5px;margin-bottom:6px;word-break:break-word;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vcard .t .vkind{display:inline-flex;color:var(--muted);flex-shrink:0}
 .vcard .meta{font-size:11.5px;color:var(--muted);margin:6px 0}
 .vcard .cap{font-size:12.5px;margin:6px 0;line-height:1.5}
 .vcard .cap.muted-i{color:var(--muted);font-style:italic}
@@ -376,6 +377,7 @@ textarea.f{min-height:70px;resize:vertical}
 
 /* ---------- Video preview ---------- */
 .video-preview{width:100%;max-height:300px;border-radius:10px;background:#000;margin-top:8px;display:block}
+img.video-preview{object-fit:contain;background:var(--surface-3);max-height:360px}
 .pre-list .pre-item{margin-bottom:12px}
 .pre-name{font-size:12px;color:var(--muted);margin-bottom:4px;word-break:break-word}
 .thumb-btn{background:none;border:none;padding:0;cursor:pointer}
@@ -449,7 +451,7 @@ textarea.f{min-height:70px;resize:vertical}
 .cs-test.bad{color:var(--red);font-weight:600}
 .cw-title-in{font-weight:700;font-size:15px;border:1px solid transparent;border-radius:8px;padding:5px 8px;background:transparent;min-width:200px;max-width:420px;flex:0 1 auto;color:var(--ink)}
 .cw-title-in:hover{border-color:var(--line)} .cw-title-in:focus{outline:none;border-color:var(--brand);background:var(--card)}
-.save-ind{font-size:11.5px;color:var(--muted);font-weight:600} .save-ind.ok{color:var(--green)}
+.save-ind{font-size:11.5px;color:var(--muted);font-weight:600} .save-ind.ok{color:var(--green)} .save-ind.dirty{color:var(--gold-ink)}
 .cw-edit{width:100%;min-height:340px;border:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);padding:16px 22px;font-family:"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.65;resize:vertical;background:var(--card);color:var(--ink)}
 .cw-edit:focus{outline:none;border-color:var(--brand)}
 .dl-menu{position:relative}
@@ -3050,7 +3052,7 @@ body.logged-out .topbar{display:none}
 @media(max-width:700px){ .push-prefs .btn{margin-left:0} .push-row .btn{flex-shrink:0} }
 
 /* ============================================================
-   V40 — SoLo by Fairway. Built from the logo: SoLo red (#E30010, the arrow),
+   V40 — SoLo for Fairway. Built from the logo: SoLo red (#E30010, the arrow),
    maroon (#570100, the letters) and the cream it sits on. Maroon menu,
    cream canvas, white cards, red for actions. Last block = final look.
    ============================================================ */

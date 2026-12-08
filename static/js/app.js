@@ -267,7 +267,7 @@ function renderLanding(){
   const v = $('#view');
   const brandHTML = (cls)=>`<div class="lp-brand ${cls}">
       <img src="/static/img/solo-logo.png" alt="SoLo" width="712" height="268">
-      <div><div class="lp-by">by <b>Fairway</b></div>
+      <div><div class="lp-by">for <b>Fairway</b></div>
         <div class="lp-tag">The social office for loan officers.</div></div></div>`;
   v.innerHTML = `
     <div class="lp">
@@ -293,7 +293,7 @@ function renderLanding(){
       <section class="lp-card" aria-label="Sign in">
         <button type="button" class="lp-tour" id="lpTour">${ic('play',13)} Watch how it works</button>
         <img class="lp-card-logo" src="/static/img/solo-logo.png" alt="SoLo logo" width="712" height="268">
-        <div class="lp-by">by <b>Fairway</b></div>
+        <div class="lp-by">for <b>Fairway</b></div>
         <div class="lp-tag">The social office for loan officers.</div>
         <h2 class="lp-welcome">Welcome Back</h2>
         <p class="lp-sub">Sign in to your account to continue</p>

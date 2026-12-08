@@ -6,7 +6,7 @@
    - stat cards with a sparkline and period-over-period change
    ============================================================ */
 const PAGE_META = {
-  input:        {eyebrow:'Dashboard',  accent:'violet',  art:'video',     sub:'Upload and manage your social media videos'},
+  input:        {eyebrow:'Dashboard',  accent:'violet',  art:'video',     sub:'Upload and manage your photos and videos'},
   calendar:     {eyebrow:'Planning',   accent:'blue',    art:'calendar',  sub:'Schedule posts and see everything going out this month'},
   queue:        {eyebrow:'Planning',   accent:'teal',    art:'clock',     sub:'Weekly posting slots, filled automatically'},
   published:    {eyebrow:'Publishing', accent:'green',   art:'send',      sub:'Everything that went live, with stats and comments'},

@@ -126,6 +126,8 @@ function renderOutput(it){
         <div style="flex:1"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn ghost sm" id="cw-editbtn">${ic('edit',14)} Edit</button>
+          <button class="btn sm hidden" id="cw-savebtn">${ic('check',14)} Save</button>
+          <button class="btn ghost sm hidden" id="cw-cancelbtn">Cancel</button>
           <button class="btn ghost sm" id="cw-copy">Copy</button>
           <div class="dl-menu">
             <button class="btn sm" id="cw-dlbtn">${ic('download',14)} Download ${ic('chevDown',12)}</button>
@@ -177,39 +179,61 @@ function renderOutput(it){
 
   $('#cw-copy',box).onclick = ()=> navigator.clipboard.writeText(App._curContent.body||'').then(()=>toast('Copied','good'));
 
-  // Edit / Preview toggle
-  let editing=false;
-  $('#cw-editbtn',box).onclick = ()=>{
-    editing=!editing;
-    edit.classList.toggle('hidden', !editing);
-    view.classList.toggle('hidden', editing);
-    tagsEdit.classList.toggle('hidden', !editing);
-    tagsView.classList.toggle('hidden', editing);
-    $('#cw-editbtn',box).innerHTML = editing ? `${ic('eye',14)} Preview` : `${ic('edit',14)} Edit`;
-    if(!editing){ view.innerHTML = mdToHtml(App._curContent.body||''); renderTags(tagsEdit.value); }
-    else edit.focus();
+  // Edit -> Save / Cancel. The text is only stored when Save is pressed; Cancel
+  // puts back what was there before editing. The title saves on its own.
+  const mark = (t, cls)=>{ if(ind){ ind.textContent=t; ind.className='save-ind'+(cls?' '+cls:''); } };
+  const editBtn=$('#cw-editbtn',box), saveBtn=$('#cw-savebtn',box), cancelBtn=$('#cw-cancelbtn',box);
+  let unsaved=false;                         // body/hashtag edits not saved yet
+  const saveNow = async ()=>{
+    if(!App._curContent.id){ toast('Generate the content first, then edit it','warn'); return false; }
+    clearTimeout(_saveTimer);
+    mark('Saving…');
+    try{ await api('/api/content/'+App._curContent.id,{method:'PATCH',
+           body:{title:App._curContent.title, body:App._curContent.body,
+                 hashtags:App._curContent.hashtags}});
+      if(unsaved) mark('Unsaved changes','dirty'); else mark('Saved','ok');
+      loadContentHistory(); return true;
+    }catch(e){ mark('Save failed'); toast(e.message,'warn'); return false; }
   };
-
-  // auto-save (title + body), debounced
-  const mark = (t)=>{ if(ind){ ind.textContent=t; ind.className='save-ind'+(t==='Saved'?' ok':''); } };
-  const scheduleSave = ()=>{
+  let editing=false;
+  const setEditing = (on)=>{
+    editing=on;
+    edit.classList.toggle('hidden', !on); view.classList.toggle('hidden', on);
+    tagsEdit.classList.toggle('hidden', !on); tagsView.classList.toggle('hidden', on);
+    editBtn.classList.toggle('hidden', on);
+    saveBtn.classList.toggle('hidden', !on); cancelBtn.classList.toggle('hidden', !on);
+    if(on){ tagsWrap.classList.remove('hidden'); edit.focus(); }
+    else{ view.innerHTML = mdToHtml(App._curContent.body||''); renderTags(App._curContent.hashtags); }
+  };
+  editBtn.onclick = ()=>{
+    edit.value = App._curContent.body||''; tagsEdit.value = App._curContent.hashtags||'';
+    setEditing(true);
+  };
+  cancelBtn.onclick = ()=>{ unsaved=false; setEditing(false); mark('Saved','ok'); };
+  saveBtn.onclick = async ()=>{
     App._curContent.body = edit.value;
+    renderTags(tagsEdit.value);              // tidies the hashtags (adds missing #) before saving
+    if(editing) tagsWrap.classList.remove('hidden');
+    saveBtn.disabled = true;
+    unsaved = false;
+    const ok = await saveNow();
+    if(!ok) unsaved = true;
+    saveBtn.disabled = false;
+    if(ok){ setEditing(false); toast('Saved','good'); }
+  };
+  const dirty = ()=>{ unsaved=true; mark('Unsaved changes','dirty'); };
+  edit.addEventListener('input', dirty);
+  tagsEdit.addEventListener('input', dirty);
+  [edit, tagsEdit].forEach(t=> t.addEventListener('keydown', e=>{
+    if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); saveBtn.click(); }
+  }));
+  $('#cw-title-edit',box).addEventListener('input', ()=>{
     App._curContent.title = $('#cw-title-edit',box).value;
-    App._curContent.hashtags = tagsEdit.value.trim();
-    if(!App._curContent.id){ return; }   // only saved items autosave
+    if(!App._curContent.id) return;
     mark('Saving…');
     clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(async ()=>{
-      try{ await api('/api/content/'+App._curContent.id,{method:'PATCH',
-             body:{title:App._curContent.title, body:App._curContent.body,
-                   hashtags:App._curContent.hashtags}});
-        mark('Saved'); loadContentHistory();
-      }catch(e){ mark('Save failed'); }
-    }, 800);
-  };
-  edit.addEventListener('input', scheduleSave);
-  tagsEdit.addEventListener('input', scheduleSave);
-  $('#cw-title-edit',box).addEventListener('input', scheduleSave);
+    _saveTimer = setTimeout(saveNow, 800);
+  });
 
   // download menu
   const dl=$('#cw-dllist',box);
