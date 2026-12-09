@@ -409,6 +409,7 @@ const ACTION_LABEL = {
   connected:'Connected account', disconnected:'Disconnected account', credentials_saved:'Saved credentials',
   brand_created:'Created brand', brand_deleted:'Deleted brand', permissions_changed:'Changed permissions',
   replied:'Replied to comment', bulk_upload:'Bulk upload', report_emailed:'Emailed report', queue_slot_added:'Added queue slot',
+  support_started:'Remote support started', support_ended:'Remote support ended',
 };
 async function renderActivity(){
   const c = $('#pageContent'); if(!c) return;

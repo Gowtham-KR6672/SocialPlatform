@@ -46,7 +46,7 @@ from datetime import datetime, timedelta
 
 from flask import (
     Flask, request, session, jsonify, send_from_directory,
-    render_template, g, abort, send_file, redirect, make_response
+    render_template, g, abort, send_file, redirect, make_response, has_request_context
 )
 
 import platforms as P          # V31: real API adapters for every social network
@@ -1460,6 +1460,12 @@ def current_user():
     if not uid:
         return None
     db = get_db()
+    if session.get("support_by"):
+        row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if (time.time() - (session.get("support_started") or 0) > SUPPORT_MINUTES * 60
+                or not row or _is_suspended(db, row)):
+            _end_support(db, "timeout")
+            uid = session.get("uid")
     row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     if not row or _is_suspended(db, row):
         return None
@@ -1494,6 +1500,94 @@ def require_super():
     if not is_super(u):
         abort(403)
     return u
+
+
+# --------------------------------------------------------------------------- #
+#  Remote support (V41): the SuperAdmin opens a workspace and uses SoLo exactly
+#  as that login sees it. The session remembers who is really there
+#  (support_by) and switches back on "End support", on log out, or after
+#  SUPPORT_MINUTES. Actions are recorded in the workspace's own Activity log as
+#  "<superadmin> (support)" and the workspace admin is notified when it starts.
+#  The login's personal security (password, 2FA, profile, account deletion,
+#  push on this device) can't be changed while supporting.
+# --------------------------------------------------------------------------- #
+SUPPORT_MINUTES = 120
+_SUPPORT_KEYS = ("support_by", "support_user", "support_name", "support_started")
+
+
+def _support_public(u):
+    """Support details for the banner — only on the login being supported."""
+    if not has_request_context() or not u or not session.get("support_by") or session.get("uid") != u["id"]:
+        return None
+    db = get_db()
+    ws = ws_owner_id(db, u["id"])
+    w = db.execute("SELECT company_name, username FROM users WHERE id=?", (ws,)).fetchone() if ws else None
+    return {"by": session.get("support_name") or "SuperAdmin",
+            "workspace": ((w["company_name"] or w["username"]) if w else ""),
+            "as_name": u["display_name"] or u["username"],
+            "ends_at": int(((session.get("support_started") or time.time()) + SUPPORT_MINUTES * 60) * 1000)}
+
+
+def _end_support(db, why="ended"):
+    """Switch the session back to the SuperAdmin who was supporting."""
+    by, uid = session.get("support_by"), session.get("uid")
+    if not by:
+        return
+    row = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid else None
+    if row:
+        log_activity(db, dict(row), "support_ended", "workspace", ws_owner_id(db, uid),
+                     "Remote support timed out" if why == "timeout" else "Remote support ended")
+    for k in _SUPPORT_KEYS:
+        session.pop(k, None)
+    session["uid"] = by
+
+
+@app.route("/api/support/start", methods=["POST"])
+def api_support_start():
+    me = require_super()
+    if session.get("support_by"):
+        return jsonify({"error": "End the current support session first."}), 409
+    d = request.get_json(force=True) or {}
+    db = get_db()
+    try:
+        tid = int(d.get("user_id") or 0)
+    except (TypeError, ValueError):
+        tid = 0
+    row = db.execute("SELECT * FROM users WHERE id=?", (tid,)).fetchone()
+    if not row or role_of(row) == "superadmin":
+        return jsonify({"error": "Workspace not found."}), 404
+    if _is_suspended(db, row):
+        return jsonify({"error": "This workspace is suspended. Activate it before opening support."}), 400
+    name = me["display_name"] or me["username"]
+    session["support_by"], session["support_user"] = me["id"], me["username"]
+    session["support_name"], session["support_started"] = name, time.time()
+    session["uid"] = row["id"]
+    ws = ws_owner_id(db, row["id"])
+    log_activity(db, dict(row), "support_started", "workspace", ws, f"Remote support started by {name}")
+    add_notification(db, f"🛟 {name} from SoLo support opened your workspace for remote support. "
+                         "Everything done during support is listed in your Activity log.",
+                     "alert", me["username"], link="activity", recipients=[ws])
+    return jsonify({"ok": True, "user": user_public(dict(row))})
+
+
+@app.route("/api/support/end", methods=["POST"])
+def api_support_end():
+    if session.get("support_by"):
+        _end_support(get_db())
+    return jsonify({"ok": True, "user": user_public(current_user())})
+
+
+@app.before_request
+def _support_guard():
+    """While supporting, the login's personal security stays with its owner."""
+    if not session.get("support_by"):
+        return
+    p, m = request.path or "", request.method
+    if (p.startswith("/api/2fa/") or p == "/api/me/profile"
+            or re.fullmatch(r"/api/users/\d+/password", p)
+            or (m == "DELETE" and p == f"/api/users/{session.get('uid')}")
+            or p.startswith(("/api/push/subscribe", "/api/push/unsubscribe", "/api/push/prefs", "/api/push/test"))):
+        return jsonify({"error": "Not available during remote support. Only the account owner can change this."}), 403
 
 
 # --------------------------------------------------------------------------- #
@@ -1631,6 +1725,7 @@ def user_public(u):
         # user can enter the dashboard regardless of connections (connections are
         # now managed from the Setup panel at any time).
         "fully_connected": True,
+        "support": _support_public(u),          # set while the SuperAdmin is giving remote support
     }
 
 
@@ -1674,7 +1769,7 @@ def api_me():
 _SUB_EXEMPT_PREFIXES = (
     "/api/login", "/api/logout", "/api/me", "/api/heartbeat", "/api/presence",
     "/api/subscription", "/api/notifications", "/api/calls", "/api/register",
-    "/api/forgot", "/api/reset",
+    "/api/forgot", "/api/reset", "/api/support",
 )
 
 
@@ -2009,6 +2104,8 @@ def api_2fa_reset(uid):
 
 @app.route("/api/logout", methods=["POST"])
 def api_logout():
+    if session.get("support_by"):
+        _end_support(get_db())
     session.clear()
     return jsonify({"ok": True})
 
@@ -3735,10 +3832,13 @@ def _rget(row, key, default=None):
 
 
 def log_activity(db, u, action, ttype="", tid=None, detail=""):
+    who = u["username"] if u else "system"
+    if u and has_request_context() and session.get("support_by") and session.get("uid") == u["id"]:
+        who = f'{session.get("support_user") or "superadmin"} (support)'
     try:
         db.execute("INSERT INTO activity_log (user_id, username, action, target_type, target_id, detail, created_at) "
                    "VALUES (?,?,?,?,?,?,?)",
-                   (u["id"] if u else None, (u["username"] if u else "system"), action, ttype, tid,
+                   (u["id"] if u else None, who, action, ttype, tid,
                     (detail or "")[:500], _now()))
         db.commit()
     except Exception:
@@ -7117,6 +7217,8 @@ def api_heartbeat():
     u = current_user()
     if not u:
         return jsonify({"ok": False}), 401
+    if session.get("support_by"):
+        return jsonify({"ok": True})         # support doesn't show the workspace as online
     d = request.get_json(silent=True) or {}
     _touch_presence(u["id"], d.get("activity"))
     return jsonify({"ok": True})

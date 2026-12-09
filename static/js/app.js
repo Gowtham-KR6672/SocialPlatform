@@ -155,7 +155,46 @@ window.closeModal = closeModal;
 /* ============================================================
    TOP BAR
    ============================================================ */
+/* Remote support: a banner while the SuperAdmin works inside a workspace */
+let _supTimer = null;
+function renderSupportBanner(){
+  const b = $('#support-banner'); if(!b) return;
+  const s = App.user && App.user.support;
+  clearInterval(_supTimer); _supTimer = null;
+  document.body.classList.toggle('in-support', !!s);
+  if(!s){ b.classList.add('hidden'); b.innerHTML = ''; return; }
+  const left = ()=>{
+    const min = Math.ceil((s.ends_at - Date.now())/60000);
+    return min >= 60 ? `${Math.floor(min/60)} h ${min%60} min` : `${Math.max(min,0)} min`;
+  };
+  b.innerHTML = `<span class="sb-ic">${ic('shield',16)}</span>
+    <span class="sb-txt"><b>Remote support</b> · You're working in <b>${esc(s.workspace)}</b> as <b>${esc(s.as_name)}</b>.
+      <span class="sb-note">Everything you do is recorded in their Activity log.</span> <span class="sb-left" id="sbLeft">Ends in ${left()}</span></span>
+    <button class="btn sm sb-end" id="sbEnd">${ic('logout',14)} End support</button>`;
+  b.classList.remove('hidden');
+  const fit = ()=> document.body.style.setProperty('--sb-h', b.offsetHeight + 'px');   // side menu sits below the banner
+  fit(); window.addEventListener('resize', fit);
+  $('#sbEnd').onclick = ()=> endSupport();
+  _supTimer = setInterval(()=>{
+    if(Date.now() >= s.ends_at){ endSupport(); return; }
+    const e = $('#sbLeft'); if(e) e.textContent = 'Ends in ' + left();
+  }, 30000);
+}
+async function startSupport(userId){
+  await api('/api/support/start', {method:'POST', body:{user_id:userId}});
+  try{ sessionStorage.setItem('soloPage', 'input'); }catch(e){}
+  location.reload();
+}
+async function endSupport(){
+  clearInterval(_supTimer); _supTimer = null;
+  try{ await api('/api/support/end', {method:'POST'}); }catch(e){}
+  try{ sessionStorage.setItem('soloPage', 'workspaces'); }catch(e){}
+  location.reload();
+}
+window.startSupport = startSupport; window.endSupport = endSupport;
+
 function renderTopbar(){
+  renderSupportBanner();
   const box = $('#topbar-actions');
   box.innerHTML='';
   const brand = $('#brand'); if(brand) brand.style.display = App.user ? '' : 'none';
@@ -226,8 +265,10 @@ async function boot(){
   // opened from a push notification (/?open=<link>): go there once signed in
   const op = new URLSearchParams(location.search).get('open');
   if(op){ try{ sessionStorage.setItem('pmOpenLink', op); }catch(e){} history.replaceState(null, '', location.pathname); }
+  try{ const pg = sessionStorage.getItem('soloPage'); if(pg){ App.page = pg; sessionStorage.removeItem('soloPage'); } }catch(e){}
   renderTopbar();
-  if(App.user){ renderDashboard(); startHeartbeat(); if(typeof maybeShowOnboarding==='function') maybeShowOnboarding(); afterEnter(); }
+  if(App.user){ renderDashboard(); startHeartbeat();
+    if(typeof maybeShowOnboarding==='function' && !App.user.support) maybeShowOnboarding(); afterEnter(); }
   else{ renderLanding(); }
   const rt = new URLSearchParams(location.search).get('reset_token');
   if(rt){ history.replaceState(null, '', location.pathname); openResetWithToken(rt); }
@@ -972,7 +1013,7 @@ function openLogin(){
 /* logging in goes straight to the dashboard */
 /* every time someone lands in the dashboard: keep push linked to them, open a pending push link */
 function afterEnter(){
-  if(window.Push) Push.sync();
+  if(window.Push && !(App.user && App.user.support)) Push.sync();
   let link = ''; try{ link = sessionStorage.getItem('pmOpenLink') || ''; sessionStorage.removeItem('pmOpenLink'); }catch(e){}
   if(link) setTimeout(()=>openLinkTarget(link), 300);
 }
@@ -1057,6 +1098,7 @@ window.openIgSettings = openIgSettings;
 /* Profile: display name, email, password and two-factor login */
 function openProfile(){
   const u = App.user||{};
+  if(u.support){ toast(`Profile, password and two-factor login belong to ${u.support.as_name} and can't be changed during support.`,'warn',5000); return; }
   const m = el(`<div class="modal" style="max-width:460px">
     <div class="modal-head"><h3>My profile</h3><button class="x" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button></div>
     <div class="modal-body">
@@ -1136,6 +1178,7 @@ function openProfile(){
 window.openProfile = openProfile;
 
 async function doLogout(){
+  if(App.user && App.user.support){ endSupport(); return; }   // back to the SuperAdmin, not signed out
   if(typeof stopHeartbeat==='function') stopHeartbeat();
   if(typeof stopTasksPolling==='function') stopTasksPolling();
   if(window.Push) await Push.forget();          // this device stops getting this user's pushes
@@ -1246,6 +1289,8 @@ function openLinkTarget(link){
     App.page='inbox'; renderDashboard(App.readonly);
   }else if(kind==='setup'){
     App.page='setup'; renderDashboard(App.readonly);
+  }else if(kind==='activity'){
+    App.page='activity'; renderDashboard(App.readonly);
   }else if(kind==='openchat'){
     // open the Messenger chat window for this conversation
     if(typeof openChatWindow==='function') openChatWindow(Number(id));

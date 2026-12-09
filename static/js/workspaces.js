@@ -43,6 +43,7 @@ async function renderWorkspaces(){
         <div class="ws-plats">${w.platforms.length?w.platforms.map(p=>pi(p,16)).join(''):'<span class="muted">No accounts connected yet</span>'}</div>
         <div class="muted">${ic('clock',12)} Last active ${esc(when(w.last_active))} · created ${esc((w.created_at||'').slice(0,10))}</div></div>
       <div class="ws-actions">
+        <button class="btn sm" data-support="${w.id}" ${w.disabled?'disabled title="Activate the workspace to open support"':'title="Open this workspace as its admin to help them"'}>${ic('shield',14)} Support</button>
         <button class="btn ghost sm" data-edit="${w.id}">${ic('edit',14)} Edit</button>
         <button class="btn ghost sm" data-pw="${w.id}">${ic('key',14)} Password</button>
         <button class="btn ghost sm" data-susp="${w.id}">${ic(w.disabled?'check':'lock',14)} ${w.disabled?'Activate':'Suspend'}</button>
@@ -51,6 +52,14 @@ async function renderWorkspaces(){
   const byId = Object.fromEntries(list.map(w=>[String(w.id), w]));
   const body = $('#wsBody');
   body.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openWorkspaceModal(byId[b.dataset.edit]));
+  body.querySelectorAll('[data-support]').forEach(b=>b.onclick=()=>{
+    const w = byId[b.dataset.support];
+    confirmBox(`Open ${w.company_name} for remote support?`,
+      `You'll use SoLo exactly as their admin (@${w.admin_username}) sees it, on their live data: anything you change is saved to their workspace straight away. `+
+      `They're notified, everything you do is listed in their Activity log, and support ends after 2 hours or when you click End support. `+
+      `Their password, two-factor login and profile stay locked.`,
+      async ()=>{ try{ await startSupport(w.id); }catch(e){ toast(e.message,'warn'); } }, 'Open support');
+  });
   body.querySelectorAll('[data-pw]').forEach(b=>b.onclick=()=>workspacePassword(byId[b.dataset.pw]));
   body.querySelectorAll('[data-susp]').forEach(b=>b.onclick=()=>{
     const w = byId[b.dataset.susp];

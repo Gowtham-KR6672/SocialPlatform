@@ -3211,3 +3211,24 @@ body[data-theme="cosmic"] .dm-msg.out .dm-bubble{background:var(--solo-red);bord
   .lp::before{right:-27vw;top:-31vw;width:50vw;height:50vw}
   .lp-brand-top .lp-tag{white-space:normal;max-width:15em}
 }
+
+/* ---------- Remote support banner (SuperAdmin working inside a workspace) ---------- */
+.ws-actions{flex-wrap:wrap}
+.ws-actions .btn[data-support]{flex:1 1 100%;order:-1}
+.ws-actions .btn:not([data-support]):not(.danger){flex:1 1 0;min-width:0;white-space:nowrap}
+.ws-actions .btn[data-support]:disabled{opacity:.5;cursor:not-allowed}
+.support-banner{position:sticky;top:68px;z-index:39;display:flex;align-items:center;gap:12px;padding:10px 24px;
+  background:linear-gradient(90deg,#5e0703,#3a0100);color:#fbeee8;font-size:13.5px;line-height:1.4;box-shadow:0 6px 18px rgba(60,10,5,.18)}
+.support-banner .sb-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--solo-red,#e30010);color:#fff;flex-shrink:0}
+.support-banner .sb-txt{flex:1;min-width:0}
+.support-banner b{color:#fff}
+.support-banner .sb-left{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.14);font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+body[data-theme="cosmic"] .support-banner .sb-end{background:#fff;color:#570100;box-shadow:none;flex-shrink:0;white-space:nowrap}
+body[data-theme="cosmic"] .support-banner .sb-end:hover{background:#fcf3ea;filter:none}
+body.in-support .sidepanel{top:calc(68px + var(--sb-h,50px));height:calc(100vh - 68px - var(--sb-h,50px))}
+@media(max-width:700px){
+  .support-banner{padding:9px 12px;font-size:12.5px;gap:10px;align-items:flex-start}
+  .support-banner .sb-ic{width:26px;height:26px}
+  .support-banner .sb-note{display:none}
+  .support-banner .sb-end{padding:7px 10px !important}
+}
